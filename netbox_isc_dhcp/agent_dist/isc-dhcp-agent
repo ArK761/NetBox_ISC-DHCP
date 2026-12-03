@@ -3,7 +3,7 @@
 # Every <interval> (set in NetBox) it sends the sha256 of its files, gets the plan (changes only) and applies it:
 # backup (cp to the backup dir) -> download + sha256 check -> install (dhcpd.conf last) -> test -> restart -> delete -> report.
 # On a failed test or a dhcpd that does not start it restores the backup and reports it. Needs: bash, curl, sha256sum, flock.
-AGENT_VERSION="1.30.5"
+AGENT_VERSION="1.30.6"
 CONF_FILE="${ISC_AGENT_CONF:-/etc/isc-dhcp-agent.conf}"
 
 # ---- defaults (override in /etc/isc-dhcp-agent.conf) ----
@@ -162,6 +162,15 @@ dhcpd4_pids() {  # PIDs of IPv4 dhcpd processes (a dhcpd -6 is not ours)
 dhcpd_running() {  # REAL state: an IPv4 dhcpd process exists (it serves DHCP). The service state is reported separately (svc_state).
   if [ -n "$RUNNING_CHECK" ]; then bash -c "$RUNNING_CHECK" >/dev/null 2>&1 && echo 1 || echo 0; return; fi
   [ -n "$(dhcpd4_pids)" ] && echo 1 || echo 0
+}
+
+dhcpd_down_sure() {  # dhcpd really down = 3 checks in a row (1 s apart) see no dhcpd; one missed look (load, /proc) is not "down"
+  local i
+  for i in 1 2 3; do
+    [ "$(dhcpd_running)" = 1 ] && return 1
+    [ "$i" -lt 3 ] && sleep 1
+  done
+  return 0
 }
 
 svc_state() {  # active | failed | inactive | activating | ... (none = no systemd)
@@ -982,8 +991,12 @@ ensure_up() {  # keep dhcpd up after Start/Restart: test CFG, kill a stray dhcpd
   [ -e "$STATE_DIR/want_up" ] || return 0
   [ "$(state admin_stopped)" = 1 ] && { rm -f "$STATE_DIR/want_up"; return 0; }
   if [ "$(dhcpd_running)" = 1 ] && [ ! -e "$STATE_DIR/force_restart" ]; then  # dhcpd serves (maybe started by hand / by the service): done, NetBox gets OK
-    rm -f "$STATE_DIR/want_up"; OUT="$WORK/up"; : >"$OUT"
-    echo "dhcpd is running (pid $(pid_now))" >>"$OUT"; echo "$HASH" >"$STATE_DIR/running"; echo "$CFG" >"$STATE_DIR/label"
+    rm -f "$STATE_DIR/want_up"; echo "$HASH" >"$STATE_DIR/running"; echo "$CFG" >"$STATE_DIR/label"
+    if [ -z "$(state want_up_ts)" ]; then  # the agent never tried a start: nothing was done, no report (no new CFG, no "update" in NetBox)
+      log "dhcpd is running (pid $(pid_now)) - nothing to do"; return 0
+    fi
+    rm -f "$STATE_DIR/want_up_ts"; OUT="$WORK/up"; : >"$OUT"
+    echo "dhcpd is running (pid $(pid_now))" >>"$OUT"
     log "dhcpd is running (pid $(pid_now)) - retry finished"; report ok "$OUT"; return 0
   fi
   local now last; now=$(date +%s); last=$(state want_up_ts)
@@ -1020,7 +1033,7 @@ heal() {  # (a) manual restart asked in NetBox -> continuous retry; (b) disk = c
   fi
   [ -e "$STATE_DIR/want_up" ] && return 0  # continuous retry already armed (ensure_up handles it)
   # disk = current CFG but dhcpd is down (crash, failed service, after an agent update) -> arm continuous retry automatically
-  if [ "$DISK" = current ] && [ "$(dhcpd_running)" != 1 ]; then
+  if [ "$DISK" = current ] && dhcpd_down_sure; then
     echo 1 >"$STATE_DIR/want_up"; rm -f "$STATE_DIR/want_up_ts"
     log "dhcpd is down and the disk already has the current CFG - will keep (re)starting it until it is up"
   fi
@@ -1293,6 +1306,7 @@ watch_wait() {  # sleep INTERVAL, but every 5 s look at dhcpd (PID, running) and
     [ -e "$STATE_DIR/want_up" ] && [ "$t" -ge 60 ] && return 0  # dhcpd should be up: retry every ~minute, not only every interval
     leases_tick
     now="$(dhcpd_running)|$(pid_now)"
+    [ "${now%%|*}" = 0 ] && [ "${seen%%|*}" = 1 ] && ! dhcpd_down_sure && now="$(dhcpd_running)|$(pid_now)"  # one missed look is not a stop
     if [ "$now" != "$seen" ]; then log "dhcpd changed outside the agent"; log "    -> running|pid ${seen} -> ${now}"; log "    -> checking the CFG hash and contacting NetBox now"; return 0; fi
     disk_files >"$tmp" 2>/dev/null; cur=$(hash_of "$tmp")
     if [ "$cur" != "$base" ]; then log "CFG files changed outside the agent"; log "    -> control hash ${base:0:12} -> ${cur:0:12}"; log "    -> contacting NetBox now"; return 0; fi
