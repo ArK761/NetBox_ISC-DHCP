@@ -14,7 +14,7 @@ DHCP_SERVICE="isc-dhcp-server"
 DHCPD_BIN="dhcpd"
 ALLOWED_TEST_CMDS=("dhcpd -t -cf /etc/dhcp/dhcpd.conf")
 ALLOWED_RESTART_CMDS=("systemctl restart isc-dhcp-server")
-RUNNING_CHECK=""                                # empty = service active AND dhcpd process (real state); pidof only without systemd
+RUNNING_CHECK=""                                # empty = an IPv4 dhcpd process exists (pidof, then /proc); own command = its exit code decides
 START_WAIT=5                                    # seconds after restart before checking dhcpd
 KEEP_BACKUPS=10
 TEST_SERVER=netbox                              # netbox = the switch "Test server" in NetBox decides; no = never simulate here; yes = always allowed
@@ -152,9 +152,12 @@ isc_version() {
   echo "${v:-unknown}"
 }
 
-dhcpd4_pids() {  # PIDs of IPv4 dhcpd processes (a dhcpd -6 is not ours)
-  local p
-  for p in $(pidof dhcpd 2>/dev/null); do
+dhcpd4_pids() {  # PIDs of IPv4 dhcpd processes (a dhcpd -6 is not ours); pidof empty -> second look straight in /proc (pidof can miss a busy process)
+  local p ps; ps=$(pidof dhcpd 2>/dev/null)
+  if [ -z "$ps" ]; then
+    for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2>/dev/null)" = dhcpd ] && ps="$ps ${p#/proc/}"; done
+  fi
+  for p in $ps; do
     tr '\0' ' ' </proc/"$p"/cmdline 2>/dev/null | grep -qE '(^| )-6( |$)' || echo "$p"
   done
 }
@@ -505,7 +508,7 @@ apply() {
   [ "$nd" -gt 0 ] && step delete "$nd" "deleted $nd file(s) the plugin no longer generates"
   # 7. remember + report
   echo "$HASH" >"$STATE_DIR/running"; echo "$CFG" >"$STATE_DIR/label"; APPLIED=1
-  log "CFG $CFG applied (${#DL_PATH[@]} files, ${#DELETES[@]} deleted, dhcpd pid $(pid_now))"
+  log "CFG $CFG applied (${#DL_PATH[@]} files, $nd deleted, dhcpd pid $(pid_now))"
   rm -f "$STATE_DIR/want_up"; report ok "$OUT"; snapshot_current
   # keep the newest backups only
   prune_backups
