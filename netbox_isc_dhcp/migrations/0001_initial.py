@@ -29,8 +29,8 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("extras", "__latest__"),
-        ("tenancy", "__latest__"),
+        ("extras", "0001_squashed"),
+        ("tenancy", "0001_squashed_0012"),
     ]
 
     operations = [

@@ -4,7 +4,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("extras", "__latest__"), ("netbox_isc_dhcp", "0015_gateway_mode")]
+    dependencies = [("extras", "0001_squashed"), ("netbox_isc_dhcp", "0015_gateway_mode")]
 
     operations = [
         migrations.CreateModel(

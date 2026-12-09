@@ -6,7 +6,7 @@ import netbox_isc_dhcp.subnet_render
 
 
 class Migration(migrations.Migration):
-    dependencies = [("extras", "__latest__"), ("netbox_isc_dhcp", "0013_subnetconfig")]
+    dependencies = [("extras", "0001_squashed"), ("netbox_isc_dhcp", "0013_subnetconfig")]
 
     operations = [
         migrations.CreateModel(

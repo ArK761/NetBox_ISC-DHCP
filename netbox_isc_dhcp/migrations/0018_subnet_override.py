@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("extras", "__latest__"), ("netbox_isc_dhcp", "0017_pool_prefix_range")]
+    dependencies = [("extras", "0001_squashed"), ("netbox_isc_dhcp", "0017_pool_prefix_range")]
 
     operations = [
         migrations.AddField(model_name="pooltemplate", name="allow_override",

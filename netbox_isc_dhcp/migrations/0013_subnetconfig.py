@@ -11,7 +11,7 @@ def move(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("extras", "__latest__"), ("netbox_isc_dhcp", "0012_source_any_object")]
+    dependencies = [("extras", "0001_squashed"), ("netbox_isc_dhcp", "0012_source_any_object")]
 
     operations = [
         migrations.CreateModel(
