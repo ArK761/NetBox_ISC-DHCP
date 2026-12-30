@@ -57,3 +57,22 @@ def test_requirement_line_matches_installed_build(monkeypatch):
     assert version.requirement_line().endswith("@abc")
     monkeypatch.setattr(version, "_direct_url", lambda: {})
     assert "isc-dhcp-requirement" not in inject_badge(html()).content.decode()
+
+
+def test_requirement_check_looks_only_at_own_line(tmp_path):
+    from netbox_isc_dhcp.version import requirement_check
+
+    line = "netbox-isc-dhcp @ git+https://example.com/p.git@1.0.0"
+    f = tmp_path / "req.txt"
+    for text, state in [
+        (f"other-plugin==2\n  {line}  # mine\nnetbox-isc-dhcp-extra==1\n", "ok"),
+        ("other-plugin==2\n# " + line + "\n", "missing"),
+        (line.replace("1.0.0", "0.9") + "\n", "differs"),
+        (line + "\nnetbox_isc_dhcp==1.0\n", "differs"),
+    ]:
+        f.write_text(text)
+        assert requirement_check(line, str(f))[0] == state
+    f.write_text("git+https://user:secret@example.com/p.git@1\nnetbox-isc-dhcp @ git+https://tok@example.com/p.git@1\n")
+    state, found = requirement_check(line, str(f))
+    assert state == "differs" and "tok@" not in found and "secret" not in found
+    assert requirement_check(line, str(tmp_path / "none"))[0] == "unreadable"
