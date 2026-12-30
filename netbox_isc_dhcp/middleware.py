@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.utils.html import escape
 
 from .i18n import t
-from .version import label
+from .version import REQUIREMENTS_PATH, label, requirement_line
 
 PLUGIN_PATH = "/plugins/isc-dhcp/"
 
@@ -14,6 +14,8 @@ _PILL = (
 # Right-aligned, in the normal page flow (overlaps nothing), above the page messages.
 _BADGE = ('<div id="isc-dhcp-version" class="text-end mb-2"><a href="%s" target="_blank" class="me-2 small fw-semibold">'
           '<i class="mdi mdi-file-pdf-box"></i> %s</a>' + _PILL + "</div>")
+_REQUIREMENT = ('<div id="isc-dhcp-requirement" class="text-end mb-2 small"><div class="text-muted">%s</div>'
+                '<div class="text-muted">%s</div><code style="user-select:all">%s</code></div>')
 _MARKER = '<div class="container-fluid tab-content py-3">'
 
 
@@ -154,6 +156,9 @@ def inject_badge(response, notices=(), toggle=("Show tree", "Hide tree"), reques
     except Exception:
         manual = "/plugins/isc-dhcp/manual/"
     badge = _BADGE % (manual, escape(t("lbl.manual")), escape(label()))
+    line = requirement_line()
+    if line:
+        badge += _REQUIREMENT % (escape(t("lbl.requirement")), REQUIREMENTS_PATH, escape(line))
     badge += _BAR_CSS + _live_box(notices, toggle, request, open_)
     i = body.find(_MARKER)
     if i != -1:

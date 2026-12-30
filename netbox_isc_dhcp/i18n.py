@@ -170,6 +170,8 @@ TR = {
     "srv.by_agent": ("agent", "agent"),
     "srv.by_manual": ("ručne", "by hand"),
     "lbl.manual": ("Návod (PDF)", "Manual (PDF)"),
+    "lbl.requirement": ("Po každej aktualizácii musí byť v súbore presne tento riadok:",
+                        "After every update the file must contain exactly this line:"),
     "why.kill_log": ("pád alebo kill (bez príkazu stop), posledný log dhcpd:", "crash or kill (no stop command), last dhcpd log:"),
     "why.kill_none": ("pád alebo kill (v journale nie je príkaz stop)", "crash or kill (no stop command in the journal)"),
     "why.kill": ("pád alebo kill:", "crash or kill:"),

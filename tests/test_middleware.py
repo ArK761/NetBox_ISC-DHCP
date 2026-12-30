@@ -43,3 +43,17 @@ def test_unknown_layout_falls_back_to_body_end():
 
 def test_page_without_body_untouched():
     assert b"isc-dhcp" not in inject_badge(html("<p>fragment</p>")).content
+
+
+def test_requirement_line_matches_installed_build(monkeypatch):
+    from netbox_isc_dhcp import version
+
+    vcs = {"vcs": "git", "requested_revision": "1.0.0", "commit_id": "abc"}
+    monkeypatch.setattr(version, "_direct_url", lambda: {"url": "https://example.com/p.git", "vcs_info": vcs})
+    text = inject_badge(html()).content.decode()
+    assert "/opt/netbox/local_requirements.txt" in text
+    assert "netbox-isc-dhcp @ git+https://example.com/p.git@1.0.0" in text
+    del vcs["requested_revision"]
+    assert version.requirement_line().endswith("@abc")
+    monkeypatch.setattr(version, "_direct_url", lambda: {})
+    assert "isc-dhcp-requirement" not in inject_badge(html()).content.decode()
