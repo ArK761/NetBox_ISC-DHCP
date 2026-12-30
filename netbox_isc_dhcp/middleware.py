@@ -14,8 +14,25 @@ _PILL = (
 # Right-aligned, in the normal page flow (overlaps nothing), above the page messages.
 _BADGE = ('<div id="isc-dhcp-version" class="text-end mb-2"><a href="%s" target="_blank" class="me-2 small fw-semibold">'
           '<i class="mdi mdi-file-pdf-box"></i> %s</a>' + _PILL + "</div>")
-_REQUIREMENT = ('<div id="isc-dhcp-requirement" class="text-end mb-2 small"><div class="text-muted">%s</div>'
-                '<div class="text-muted">%s</div><code style="user-select:all">%s</code>%s</div>')
+# Full width box about local_requirements.txt: green = correct, red = wrong.
+_REQUIREMENT = ('<div id="isc-dhcp-requirement" class="mb-3" style="border:2px solid %s;border-radius:8px;padding:10px 16px;font-size:1rem">'
+                '<div style="font-size:1.2rem;font-weight:700;color:%s">%s</div>%s</div>')
+_REQ_ROW = ('<div class="mt-2">%s</div><code style="display:block;user-select:all;font-size:1rem;font-weight:600;color:%s;'
+            'background:transparent;padding:0;white-space:pre-wrap;word-break:break-all">%s</code>')
+_GREEN, _RED, _GREY = "#2fb344", "#d63939", "#6c757d"
+
+
+def _requirement_box(line):
+    state, found = requirement_check(line)
+    colour = {"ok": _GREEN, "unreadable": _GREY}.get(state, _RED)
+    if state == "ok":
+        rows = _REQ_ROW % (REQUIREMENTS_PATH, _GREEN, escape(line))
+    else:
+        rows = _REQ_ROW % (escape(t("req.in_file") % REQUIREMENTS_PATH), _RED, escape(found)) if found else ""
+        rows += _REQ_ROW % (escape(t("req.expected") % REQUIREMENTS_PATH), _GREEN, escape(line))
+    return _REQUIREMENT % (colour, colour, escape(t("req." + state)), rows)
+
+
 _MARKER = '<div class="container-fluid tab-content py-3">'
 
 
@@ -158,11 +175,7 @@ def inject_badge(response, notices=(), toggle=("Show tree", "Hide tree"), reques
     badge = _BADGE % (manual, escape(t("lbl.manual")), escape(label()))
     line = requirement_line()
     if line:
-        state, found = requirement_check(line)
-        colour = {"ok": "text-success", "unreadable": "text-muted"}.get(state, "text-danger fw-bold")
-        note = escape(t("req." + state)) + (f" <code>{escape(found)}</code>" if found else "")
-        badge += _REQUIREMENT % (escape(t("lbl.requirement")), REQUIREMENTS_PATH, escape(line),
-                                 f'<div class="{colour}">{note}</div>')
+        badge += _requirement_box(line)
     badge += _BAR_CSS + _live_box(notices, toggle, request, open_)
     i = body.find(_MARKER)
     if i != -1:
